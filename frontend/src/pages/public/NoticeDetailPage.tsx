@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   NoticeDetail,
   AudienceType,
+  ActionItem,
 } from '../../types/notice';
 import { fetchNoticeById } from '../../services/api';
 import { getMockNoticeDetail } from '../../mocks/mockNotices';
@@ -46,8 +47,8 @@ const formatReadableDate = (dateStr?: string | null): string => {
   }
 };
 
-const getCategoryBadgeStyle = (category: string): string => {
-  const normalized = category.toLowerCase();
+const getCategoryBadgeStyle = (category?: string | null): string => {
+  const normalized = (category || '').toLowerCase();
   if (normalized.includes('admiss')) {
     return 'bg-blue-50 text-blue-700 border-blue-200 ring-1 ring-blue-600/10';
   }
@@ -58,6 +59,46 @@ const getCategoryBadgeStyle = (category: string): string => {
     return 'bg-purple-50 text-purple-700 border-purple-200 ring-1 ring-purple-600/10';
   }
   return 'bg-emerald-50 text-emerald-700 border-emerald-200 ring-1 ring-emerald-600/10';
+};
+
+/**
+ * Safely format an action_items entry whether the backend returns a string or a structured Dict.
+ */
+const formatActionItem = (item: ActionItem): { primary: string; meta?: string } => {
+  if (typeof item === 'string') {
+    return { primary: item };
+  }
+  if (item && typeof item === 'object') {
+    const candidateKeys = ['action', 'description', 'step', 'text', 'title', 'label'] as const;
+    let primary = '';
+    for (const key of candidateKeys) {
+      const val = item[key];
+      if (typeof val === 'string' && val.trim()) {
+        primary = val.trim();
+        break;
+      }
+    }
+    if (!primary) {
+      const fallbackParts = Object.entries(item)
+        .filter(([k, v]) => !['who', 'deadline', 'source_page'].includes(k) && (typeof v === 'string' || typeof v === 'number'))
+        .map(([, v]) => String(v).trim())
+        .filter(Boolean);
+      primary = fallbackParts.join(' — ') || 'Action item';
+    }
+
+    const metaParts: string[] = [];
+    if (typeof item.who === 'string' && item.who.trim()) {
+      metaParts.push(`For: ${item.who.trim()}`);
+    }
+    if (typeof item.deadline === 'string' && item.deadline.trim()) {
+      metaParts.push(`Due: ${item.deadline.trim()}`);
+    }
+    return {
+      primary,
+      meta: metaParts.length > 0 ? metaParts.join(' • ') : undefined,
+    };
+  }
+  return { primary: String(item ?? '') };
 };
 
 const calculateDaysRemaining = (deadlineStr: string): { label: string; urgency: 'urgent' | 'warning' | 'normal' | 'passed' } => {
@@ -131,18 +172,33 @@ export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
           }
         }
       } catch (err: unknown) {
-        // Fallback to offline mock record
-        const mock = getMockNoticeDetail(noticeId);
+        const errObj =
+          err && typeof err === 'object'
+            ? (err as { code?: string; message?: string; response?: unknown })
+            : null;
+        const hasHttpResponse = Boolean(errObj?.response);
+        const isBackendEnvelope =
+          Boolean(errObj?.code) &&
+          errObj?.code !== 'ERR_NETWORK' &&
+          errObj?.code !== 'ECONNABORTED';
+        const isNetworkError =
+          !hasHttpResponse &&
+          !isBackendEnvelope &&
+          (errObj?.code === 'ERR_NETWORK' ||
+            String(errObj?.message || '').includes('Network Error'));
+
+        // Only fall back to offline mock record when backend is unreachable
+        const mock = isNetworkError ? getMockNoticeDetail(noticeId) : undefined;
         if (isMounted) {
           if (mock) {
             setNotice(mock);
             setIsUsingMock(true);
           } else {
-            setError(
-              err instanceof Error
-                ? err.message
-                : 'Notice could not be found or is not publicly published.'
-            );
+            const msg =
+              errObj && typeof errObj.message === 'string' && errObj.message
+                ? errObj.message
+                : 'Notice could not be found or is not publicly published.';
+            setError(msg);
           }
         }
       } finally {
@@ -241,10 +297,16 @@ export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
   const deadlineDateObj = notice.important_dates?.find((d) => d.kind === 'deadline');
   const deadlineCountdown = deadlineDateObj ? calculateDaysRemaining(deadlineDateObj.starts_on) : null;
 
+  const safeTitle = notice.title?.trim() || 'Untitled Notice';
+  const safeCategory = notice.category?.trim() || 'General';
+  const safeSummary = notice.summary?.trim() || 'No summary available for this notice.';
+  const relStatus = (notice.relationship_status || 'current').toLowerCase();
+
   const isSupersededOrAmended =
-    notice.relationship_status === 'amended' ||
-    notice.relationship_status === 'superseded' ||
-    notice.relationship_status === 'cancelled';
+    relStatus === 'amended' ||
+    relStatus === 'superseded' ||
+    relStatus === 'extended' ||
+    relStatus === 'cancelled';
 
   return (
     <article className="max-w-5xl mx-auto pb-12 space-y-6">
@@ -324,25 +386,29 @@ export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
             </div>
             <div className="flex-1">
               <h2 id="amended-notice-banner" className="text-sm font-bold text-amber-900 uppercase tracking-wide">
-                Notice Status Alert: {notice.relationship_status.toUpperCase()}
+                Notice Status Alert: {relStatus.toUpperCase()}
               </h2>
               <p className="text-sm text-amber-800 mt-1">
                 This circular has been formally marked as{' '}
-                <span className="font-semibold underline">{notice.relationship_status}</span> by the issuing authority.
+                <span className="font-semibold underline">{relStatus}</span> by the issuing authority.
                 Terms, fee amounts, or deadlines within this notice may have been altered by a later circular.
               </p>
 
               {notice.related_notices && notice.related_notices.length > 0 && (
                 <div className="mt-3 pt-3 border-t border-amber-200/80 flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-amber-900">Active Reference:</span>
+                  <span className="text-xs font-semibold text-amber-900">Related Notices:</span>
                   {notice.related_notices.map((rel) => (
                     <button
                       key={rel.notice_id}
                       type="button"
                       onClick={() => onNavigateNotice?.(rel.notice_id)}
-                      className="inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded bg-amber-100 text-amber-900 hover:bg-amber-200 transition-colors border border-amber-300"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded bg-amber-100 text-amber-900 hover:bg-amber-200 transition-colors border border-amber-300"
                     >
-                      {rel.title || `Notice #${rel.notice_id}`} &rarr;
+                      <span>{rel.title || `Notice #${rel.notice_id}`}</span>
+                      <span className="text-[11px] font-normal text-amber-800">
+                        ({rel.relation} &bull; {rel.direction})
+                      </span>
+                      <span>&rarr;</span>
                     </button>
                   ))}
                 </div>
@@ -362,7 +428,7 @@ export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
               notice.category
             )}`}
           >
-            {notice.category}
+            {safeCategory}
           </span>
 
           {/* Audiences Pills */}
@@ -371,7 +437,7 @@ export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
               key={aud}
               className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200"
             >
-              Audience: {AUDIENCE_LABELS[aud] || aud}
+              Audience: {AUDIENCE_LABELS[aud.toLowerCase() as AudienceType] || aud}
             </span>
           ))}
 
@@ -385,7 +451,7 @@ export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
 
         {/* Title */}
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-snug">
-          {notice.title}
+          {safeTitle}
         </h1>
 
         {/* Authority & Published Date */}
@@ -455,7 +521,7 @@ export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
             </div>
 
             <div className="text-slate-700 text-sm sm:text-base leading-relaxed whitespace-pre-line">
-              {notice.summary}
+              {safeSummary}
             </div>
 
             {/* Target Criteria Detail if specified */}
@@ -499,12 +565,48 @@ export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
               </div>
 
               <ol className="space-y-2.5 text-sm text-slate-700 list-decimal list-inside">
-                {notice.action_items.map((step, idx) => (
-                  <li key={idx} className="leading-relaxed pl-1">
-                    <span className="text-slate-800">{step}</span>
-                  </li>
-                ))}
+                {notice.action_items.map((step, idx) => {
+                  const formatted = formatActionItem(step);
+                  return (
+                    <li key={idx} className="leading-relaxed pl-1">
+                      <span className="text-slate-800">{formatted.primary}</span>
+                      {formatted.meta && (
+                        <span className="block text-xs text-slate-500 pl-5 mt-0.5">
+                          {formatted.meta}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
               </ol>
+            </section>
+          )}
+
+          {/* Related Circulars Card (for current notices that reference earlier circulars) */}
+          {!isSupersededOrAmended && notice.related_notices && notice.related_notices.length > 0 && (
+            <section
+              aria-labelledby="related-notices-heading"
+              className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-3"
+            >
+              <h2 id="related-notices-heading" className="text-base font-bold text-slate-900">
+                Related Circulars
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {notice.related_notices.map((rel) => (
+                  <button
+                    key={rel.notice_id}
+                    type="button"
+                    onClick={() => onNavigateNotice?.(rel.notice_id)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-50 text-slate-800 hover:bg-indigo-50 hover:text-indigo-700 transition-colors border border-slate-200"
+                  >
+                    <span>{rel.title || `Notice #${rel.notice_id}`}</span>
+                    <span className="text-[11px] font-normal text-slate-500">
+                      ({rel.relation} &bull; {rel.direction})
+                    </span>
+                    <span>&rarr;</span>
+                  </button>
+                ))}
+              </div>
             </section>
           )}
 
@@ -661,7 +763,9 @@ export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
               <div className="flex items-center justify-between">
                 <span>Page Count:</span>
                 <span className="font-semibold text-slate-800">
-                  {notice.source_file?.page_count || 1} {notice.source_file?.page_count === 1 ? 'Page' : 'Pages'}
+                  {typeof notice.source_file?.page_count === 'number' && notice.source_file.page_count > 0
+                    ? `${notice.source_file.page_count} ${notice.source_file.page_count === 1 ? 'Page' : 'Pages'}`
+                    : 'Not specified'}
                 </span>
               </div>
               <div className="flex items-center justify-between">

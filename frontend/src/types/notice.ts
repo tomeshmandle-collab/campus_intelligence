@@ -18,14 +18,15 @@ export type RelationshipStatus = 'current' | 'superseded' | 'amended' | 'extende
 
 export interface Notice {
   id: string;
-  title: string;
-  category: NoticeCategory;
-  publication_date: string;
-  deadline_date: string | null;
-  audience: AudienceType;
-  summary_snippet: string;
-  is_urgent: boolean;
-  source_page_count: number;
+  title: string | null;
+  reference_number?: string | null;
+  category: NoticeCategory | null;
+  summary: string | null;
+  audiences: (AudienceType | string)[];
+  important_dates: ImportantDate[];
+  relationship_status: RelationshipStatus | string;
+  published_at: string | null;
+  source_page_count?: number;
 }
 
 export interface ImportantDate {
@@ -38,7 +39,7 @@ export interface ImportantDate {
 }
 
 export interface AudienceTarget {
-  role: AudienceType;
+  role: AudienceType | string;
   department?: string | null;
   year?: string | null;
   detail?: string | null;
@@ -53,28 +54,42 @@ export interface SourceFile {
 
 export interface RelatedNotice {
   notice_id: string;
-  relationship_type: 'amends' | 'replaces' | 'extends' | 'cancels' | string;
-  title?: string;
-  publication_date?: string;
+  title?: string | null;
+  relation: 'amends' | 'replaces' | 'extends' | 'cancels' | string;
+  direction: 'earlier' | 'later';
 }
+
+export type ActionItem =
+  | string
+  | {
+      action?: string;
+      description?: string;
+      step?: string;
+      text?: string;
+      title?: string;
+      label?: string;
+      deadline?: string | null;
+      who?: string | null;
+      [key: string]: unknown;
+    };
 
 export interface NoticeDetail {
   id: string;
-  title: string;
+  title: string | null;
   reference_number: string | null;
-  category: NoticeCategory;
-  summary: string;
+  category: NoticeCategory | null;
+  summary: string | null;
   issuing_authority: string | null;
   issue_date: string | null;
-  audiences: AudienceType[];
+  audiences: (AudienceType | string)[];
   audience_targets: AudienceTarget[];
   important_dates: ImportantDate[];
-  action_items: string[];
-  relationship_status: RelationshipStatus;
+  action_items: ActionItem[];
+  relationship_status: RelationshipStatus | string;
   related_notices: RelatedNotice[];
   field_labels?: Record<string, 'ai_extracted' | 'human_corrected'>;
   source_file: SourceFile;
-  published_at: string;
+  published_at: string | null;
   updated_at?: string;
 }
 
@@ -92,6 +107,57 @@ export interface NoticeListPagination {
 export interface NoticeListResponse {
   items: Notice[];
   pagination: NoticeListPagination;
+}
+
+export interface FilterOption {
+  id: string;
+  label: string;
+}
+
+export interface FilterOptionsResponse {
+  audiences: FilterOption[];
+  categories: FilterOption[];
+}
+
+export interface BriefingDateItem {
+  notice_id: string;
+  title: string | null;
+  kind: 'event' | 'deadline' | string;
+  label: string;
+  starts_on: string;
+  ends_on?: string | null;
+  starts_time?: string | null;
+  source_page?: number | null;
+  relationship_status: string;
+}
+
+export interface BriefingRelatedNoticeRef {
+  notice_id: string;
+  title: string | null;
+}
+
+export interface BriefingRecentChangeItem {
+  notice_id: string;
+  title: string | null;
+  relation: string;
+  related_notice?: BriefingRelatedNoticeRef | null;
+  published_at?: string | null;
+}
+
+export interface BriefingSections {
+  this_week: BriefingDateItem[];
+  coming_up: BriefingDateItem[];
+  recently_posted: Notice[];
+  action_items: ActionItem[];
+  recent_changes: BriefingRecentChangeItem[];
+}
+
+export interface BriefingResponse {
+  generated_at: string;
+  audience: string;
+  sections: BriefingSections;
+  upcoming_deadlines: BriefingDateItem[];
+  newest_notices: Notice[];
 }
 
 export interface NoticeFilterParams {

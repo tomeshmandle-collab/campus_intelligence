@@ -21,7 +21,7 @@ export interface ErrorReportModalProps {
   onClose: () => void;
   notice?: {
     id: string;
-    title: string;
+    title: string | null;
     reference_number?: string | null;
   } | null;
   noticeId?: string;
@@ -150,16 +150,21 @@ export const ErrorReportModal: React.FC<ErrorReportModalProps> = ({
         try {
           result = await submitErrorReport(targetNoticeId, payload);
         } catch (submitErr: unknown) {
-          // If backend server is unreachable (offline dev/preview), fall back to mock
+          // Only fall back to mock when the backend is genuinely unreachable (no HTTP response)
+          const errObj =
+            submitErr && typeof submitErr === 'object'
+              ? (submitErr as { code?: string; message?: string; response?: unknown })
+              : null;
+          const hasHttpResponse = Boolean(errObj?.response);
+          const isBackendEnvelope =
+            Boolean(errObj?.code) &&
+            errObj?.code !== 'ERR_NETWORK' &&
+            errObj?.code !== 'ECONNABORTED';
           const isNetworkError =
-            (submitErr &&
-              typeof submitErr === 'object' &&
-              'code' in submitErr &&
-              (submitErr as { code?: string }).code === 'ERR_NETWORK') ||
-            (submitErr &&
-              typeof submitErr === 'object' &&
-              'message' in submitErr &&
-              String((submitErr as { message?: string }).message).includes('Network Error'));
+            !hasHttpResponse &&
+            !isBackendEnvelope &&
+            (errObj?.code === 'ERR_NETWORK' ||
+              String(errObj?.message || '').includes('Network Error'));
 
           if (isNetworkError) {
             result = await mockSubmitErrorReport(targetNoticeId, payload);
@@ -175,8 +180,18 @@ export const ErrorReportModal: React.FC<ErrorReportModalProps> = ({
     } catch (err: unknown) {
       // Gracefully handle standard error envelope or Axios error
       if (err && typeof err === 'object') {
-        const errorObj = err as ApiErrorBody;
-        if (errorObj.message) {
+        const errorObj = err as ApiErrorBody & { response?: { status?: number; data?: { detail?: string } } };
+        const httpStatus = errorObj.response?.status;
+
+        if (errorObj.code === 'RATE_LIMITED' || httpStatus === 429) {
+          setApiError(
+            'You have submitted too many error reports recently (limit: 5 per minute). Please wait a minute and try again.'
+          );
+        } else if (errorObj.code === 'NOT_FOUND' || httpStatus === 404) {
+          setApiError(
+            'This notice is no longer publicly available or could not be found.'
+          );
+        } else if (errorObj.message) {
           let fullMsg = errorObj.message;
           if (Array.isArray(errorObj.details) && errorObj.details.length > 0) {
             const detailStr = errorObj.details
@@ -188,8 +203,8 @@ export const ErrorReportModal: React.FC<ErrorReportModalProps> = ({
             }
           }
           setApiError(fullMsg);
-        } else if ('message' in err && typeof (err as { message: unknown }).message === 'string') {
-          setApiError(String((err as { message: string }).message));
+        } else if (errorObj.response?.data?.detail) {
+          setApiError(String(errorObj.response.data.detail));
         } else {
           setApiError('An unexpected error occurred while submitting your report. Please try again.');
         }
