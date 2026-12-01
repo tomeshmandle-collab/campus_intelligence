@@ -1,19 +1,27 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Notice, AudienceType } from '../../types/notice';
+import { Notice, AudienceType, FilterOption } from '../../types/notice';
 import { mockNotices } from '../../mocks/mockNotices';
-import { fetchNotices } from '../../services/api';
+import { fetchNotices, fetchFilters } from '../../services/api';
 import { NoticeCard } from './NoticeCard';
 
-export type AudienceFilter = 'All' | 'Student' | 'Faculty' | 'Staff';
+export type AudienceFilter = AudienceType | string;
 
-const AUDIENCE_OPTIONS: AudienceFilter[] = ['All', 'Student', 'Faculty', 'Staff'];
+const DEFAULT_AUDIENCE_OPTIONS: FilterOption[] = [
+  { id: 'all', label: 'All' },
+  { id: 'student', label: 'Students' },
+  { id: 'faculty', label: 'Faculty' },
+  { id: 'staff', label: 'Staff' },
+];
 
-const CATEGORY_OPTIONS = [
-  'All Categories',
-  'Admissions',
-  'Exams',
-  'General',
-  'Scholarships',
+const DEFAULT_CATEGORY_OPTIONS: FilterOption[] = [
+  { id: 'academic', label: 'Academic' },
+  { id: 'examination', label: 'Examination' },
+  { id: 'admissions', label: 'Admissions' },
+  { id: 'events_workshops', label: 'Events and workshops' },
+  { id: 'faculty', label: 'Faculty' },
+  { id: 'administration', label: 'Administration' },
+  { id: 'general', label: 'General' },
+  { id: 'other', label: 'Other' },
 ];
 
 /**
@@ -72,35 +80,46 @@ export const NoticeFeed: React.FC<NoticeFeedProps> = ({
   className = '',
   onNoticeSelect,
 }) => {
-  const [selectedAudience, setSelectedAudience] = useState<AudienceFilter>('All');
-  const [selectedCategory, setSelectedCategory] = useState<string>('All Categories');
+  const [audienceOptions, setAudienceOptions] = useState<FilterOption[]>(DEFAULT_AUDIENCE_OPTIONS);
+  const [categoryOptions, setCategoryOptions] = useState<FilterOption[]>(DEFAULT_CATEGORY_OPTIONS);
+  const [selectedAudience, setSelectedAudience] = useState<string>('all');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [notices, setNotices] = useState<Notice[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isUsingMock, setIsUsingMock] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Map AudienceFilter to backend API param format
-  const getAudienceParam = (filter: AudienceFilter): AudienceType | undefined => {
-    switch (filter) {
-      case 'Student':
-        return 'student';
-      case 'Faculty':
-        return 'faculty';
-      case 'Staff':
-        return 'staff';
-      case 'All':
-      default:
-        return undefined; // Omitted or 'all' represents unfiltered view in API_CONTRACTS §5.1
-    }
-  };
+  // Load controlled filter options from GET /api/v1/filters with offline fallback
+  useEffect(() => {
+    let isMounted = true;
+    const loadFilterOptions = async () => {
+      try {
+        const data = await fetchFilters();
+        if (!isMounted) return;
+        if (Array.isArray(data?.audiences) && data.audiences.length > 0) {
+          const otherAudiences = data.audiences.filter((opt) => opt.id !== 'all');
+          setAudienceOptions([{ id: 'all', label: 'All' }, ...otherAudiences]);
+        }
+        if (Array.isArray(data?.categories) && data.categories.length > 0) {
+          setCategoryOptions(data.categories);
+        }
+      } catch {
+        // Keep DEFAULT_AUDIENCE_OPTIONS and DEFAULT_CATEGORY_OPTIONS when backend is offline
+      }
+    };
+    loadFilterOptions();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const loadNotices = useCallback(async () => {
     setIsLoading(true);
     setErrorMsg(null);
 
-    const audienceParam = getAudienceParam(selectedAudience);
-    const categoryParam =
-      selectedCategory === 'All Categories' ? undefined : selectedCategory.toLowerCase();
+    const audienceParam =
+      selectedAudience === 'all' ? undefined : (selectedAudience as AudienceType);
+    const categoryParam = selectedCategory === 'all' ? undefined : selectedCategory;
 
     try {
       const response = await fetchNotices({
@@ -140,26 +159,31 @@ export const NoticeFeed: React.FC<NoticeFeedProps> = ({
     return notices.filter((notice) => {
       // 1. Audience Filter
       // Per API_CONTRACTS §5.1:
-      // - 'All': includes all notices
-      // - Role filter ('Student', 'Faculty', 'Staff'): includes targeted notices + notices targeting 'all'
+      // - 'all': includes all notices
+      // - Role filter ('student', 'faculty', 'staff'): includes targeted notices + notices targeting 'all'
+      // - 'unspecified': includes only 'unspecified'
       let matchesAudience = true;
-      if (selectedAudience === 'Student') {
-        matchesAudience = notice.audience === 'student' || notice.audience === 'all';
-      } else if (selectedAudience === 'Faculty') {
-        matchesAudience = notice.audience === 'faculty' || notice.audience === 'all';
-      } else if (selectedAudience === 'Staff') {
-        matchesAudience = notice.audience === 'staff' || notice.audience === 'all';
+      const noticeAudiences = (notice.audiences || []).map((a) => a.toLowerCase());
+      if (selectedAudience !== 'all') {
+        if (selectedAudience === 'unspecified') {
+          matchesAudience = noticeAudiences.includes('unspecified');
+        } else {
+          matchesAudience =
+            noticeAudiences.includes(selectedAudience) || noticeAudiences.includes('all');
+        }
       }
 
       // 2. Category Filter
       let matchesCategory = true;
-      if (selectedCategory !== 'All Categories') {
-        const catNotice = notice.category.toLowerCase();
+      if (selectedCategory !== 'all') {
+        const catNotice = (notice.category || '').toLowerCase();
         const catFilter = selectedCategory.toLowerCase();
         matchesCategory =
           catNotice === catFilter ||
-          (catFilter === 'exams' && (catNotice === 'examination' || catNotice === 'exam')) ||
-          (catFilter === 'admissions' && catNotice === 'admission');
+          (catFilter === 'examination' && (catNotice === 'exams' || catNotice === 'exam')) ||
+          (catFilter === 'admissions' && catNotice === 'admission') ||
+          (catFilter === 'events_workshops' &&
+            (catNotice === 'events' || catNotice === 'events and workshops'));
       }
 
       return matchesAudience && matchesCategory;
@@ -167,12 +191,11 @@ export const NoticeFeed: React.FC<NoticeFeedProps> = ({
   }, [notices, isUsingMock, selectedAudience, selectedCategory]);
 
   const handleResetFilters = () => {
-    setSelectedAudience('All');
-    setSelectedCategory('All Categories');
+    setSelectedAudience('all');
+    setSelectedCategory('all');
   };
 
-  const hasActiveFilters =
-    selectedAudience !== 'All' || selectedCategory !== 'All Categories';
+  const hasActiveFilters = selectedAudience !== 'all' || selectedCategory !== 'all';
 
   return (
     <section className={`w-full space-y-6 ${className}`}>
@@ -183,13 +206,13 @@ export const NoticeFeed: React.FC<NoticeFeedProps> = ({
           <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider mr-1">
             Audience:
           </span>
-          {AUDIENCE_OPTIONS.map((audience) => {
-            const isActive = selectedAudience === audience;
+          {audienceOptions.map((audience) => {
+            const isActive = selectedAudience === audience.id;
             return (
               <button
-                key={audience}
+                key={audience.id}
                 type="button"
-                onClick={() => setSelectedAudience(audience)}
+                onClick={() => setSelectedAudience(audience.id)}
                 className={`inline-flex items-center px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all ${
                   isActive
                     ? 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-600/20'
@@ -197,7 +220,7 @@ export const NoticeFeed: React.FC<NoticeFeedProps> = ({
                 }`}
                 aria-pressed={isActive}
               >
-                {audience}
+                {audience.label}
               </button>
             );
           })}
@@ -218,9 +241,10 @@ export const NoticeFeed: React.FC<NoticeFeedProps> = ({
               onChange={(e) => setSelectedCategory(e.target.value)}
               className="w-full appearance-none rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 pr-8 text-sm font-medium text-slate-800 shadow-sm hover:border-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-colors"
             >
-              {CATEGORY_OPTIONS.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
+              <option value="all">All Categories</option>
+              {categoryOptions.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.label}
                 </option>
               ))}
             </select>

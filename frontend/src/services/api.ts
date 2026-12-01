@@ -1,5 +1,10 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import {
+  Notice,
+  ImportantDate,
+  AudienceType,
+  BriefingResponse,
+  FilterOptionsResponse,
   NoticeListResponse,
   NoticeFilterParams,
   NoticeDetailResponse,
@@ -69,11 +74,124 @@ export async function checkHealth(): Promise<HealthResponse> {
 }
 
 /**
+ * Fetch controlled audience and category filter options per docs/API_CONTRACTS.md §7.2.
+ * Endpoint: GET /api/v1/filters
+ */
+export async function fetchFilters(): Promise<FilterOptionsResponse> {
+  const response = await apiClient.get<FilterOptionsResponse>('/filters');
+  return response.data;
+}
+
+/**
+ * Fetch home briefing (upcoming deadlines, newest notices, recent changes) per docs/API_CONTRACTS.md §7.3.
+ * Endpoint: GET /api/v1/notices/briefing
+ */
+export async function fetchBriefing(
+  audience?: AudienceType | string,
+  limit = 5
+): Promise<BriefingResponse> {
+  const params: Record<string, string | number> = { limit };
+  if (audience && audience !== 'all') {
+    params.audience = audience;
+  }
+  const response = await apiClient.get<BriefingResponse>('/notices/briefing', { params });
+  const data = response.data;
+  return {
+    ...data,
+    newest_notices: Array.isArray(data?.newest_notices)
+      ? data.newest_notices.map((n) => normalizeNotice(n as unknown as Record<string, unknown>))
+      : [],
+    sections: {
+      ...data?.sections,
+      this_week: Array.isArray(data?.sections?.this_week) ? data.sections.this_week : [],
+      coming_up: Array.isArray(data?.sections?.coming_up) ? data.sections.coming_up : [],
+      recently_posted: Array.isArray(data?.sections?.recently_posted)
+        ? data.sections.recently_posted.map((n) =>
+            normalizeNotice(n as unknown as Record<string, unknown>)
+          )
+        : [],
+      action_items: Array.isArray(data?.sections?.action_items) ? data.sections.action_items : [],
+      recent_changes: Array.isArray(data?.sections?.recent_changes)
+        ? data.sections.recent_changes
+        : [],
+    },
+    upcoming_deadlines: Array.isArray(data?.upcoming_deadlines) ? data.upcoming_deadlines : [],
+  };
+}
+
+/**
+ * Normalize a raw notice list item from GET /api/v1/notices (PublicNoticeListItem)
+ * or legacy mock shapes into the canonical Notice interface.
+ */
+export function normalizeNotice(raw: Record<string, unknown>): Notice {
+  const rawImportantDates = Array.isArray(raw.important_dates)
+    ? (raw.important_dates as ImportantDate[])
+    : [];
+
+  // Support legacy deadline_date if important_dates is absent
+  const legacyDeadline =
+    typeof raw.deadline_date === 'string' && raw.deadline_date.trim()
+      ? raw.deadline_date.trim()
+      : null;
+
+  const important_dates: ImportantDate[] =
+    rawImportantDates.length > 0
+      ? rawImportantDates
+      : legacyDeadline
+      ? [{ kind: 'deadline', label: 'Deadline', starts_on: legacyDeadline }]
+      : [];
+
+  const rawAudiences = Array.isArray(raw.audiences)
+    ? raw.audiences.filter((a): a is string => typeof a === 'string' && a.trim().length > 0)
+    : typeof raw.audience === 'string' && raw.audience.trim()
+    ? [raw.audience.trim()]
+    : [];
+
+  const summary =
+    typeof raw.summary === 'string'
+      ? raw.summary
+      : typeof raw.summary_snippet === 'string'
+      ? raw.summary_snippet
+      : null;
+
+  const published_at =
+    typeof raw.published_at === 'string'
+      ? raw.published_at
+      : typeof raw.publication_date === 'string'
+      ? raw.publication_date
+      : null;
+
+  return {
+    id: String(raw.id ?? ''),
+    title: typeof raw.title === 'string' ? raw.title : null,
+    reference_number:
+      typeof raw.reference_number === 'string' ? raw.reference_number : null,
+    category: typeof raw.category === 'string' ? raw.category : null,
+    summary,
+    audiences: rawAudiences.length > 0 ? rawAudiences : ['unspecified'],
+    important_dates,
+    relationship_status:
+      typeof raw.relationship_status === 'string' && raw.relationship_status
+        ? raw.relationship_status
+        : 'current',
+    published_at,
+    source_page_count:
+      typeof raw.source_page_count === 'number' ? raw.source_page_count : undefined,
+  };
+}
+
+/**
  * Fetch published notices from backend /notices endpoint per docs/API_CONTRACTS.md §7.4.
  */
 export async function fetchNotices(params?: NoticeFilterParams): Promise<NoticeListResponse> {
   const response = await apiClient.get<NoticeListResponse>('/notices', { params });
-  return response.data;
+  const data = response.data;
+  return {
+    ...data,
+    items: Array.isArray(data?.items)
+      ? data.items.map((item) => normalizeNotice(item as unknown as Record<string, unknown>))
+      : [],
+  };
 }
 
 /**

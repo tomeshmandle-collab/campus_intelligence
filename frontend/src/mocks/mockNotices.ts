@@ -16,73 +16,103 @@ export const mockNotices: Notice[] = [
   {
     id: 'notif-adm-2026-001',
     title: 'Postgraduate Admissions 2026-27: Round 2 Seat Allocation & Physical Document Verification',
+    reference_number: 'KMC/ADM/2026/PG-02',
     category: 'Admissions',
-    publication_date: '2026-11-10',
-    deadline_date: '2026-11-20',
-    audience: 'student',
-    summary_snippet:
+    summary:
       'Shortlisted candidates for PG courses must report to Room 102 with original mark sheets and fee receipts before the closing hour. Failure to verify will forfeit the provisional seat.',
-    is_urgent: true,
+    audiences: ['student'],
+    important_dates: [
+      {
+        kind: 'deadline',
+        label: 'Final Document Verification & Fee Confirmation Deadline',
+        starts_on: '2026-11-20',
+      },
+    ],
+    relationship_status: 'current',
+    published_at: '2026-11-10',
     source_page_count: 2,
   },
   {
     id: 'notif-exam-2026-002',
     title: 'Urgent: Submission of Examination Fees & Portal Clearance for Semesters III and V',
+    reference_number: 'KMC/EXAM/2026/ODD-FEE-14',
     category: 'Exams',
-    publication_date: '2026-11-05',
-    deadline_date: '2026-11-18',
-    audience: 'student',
-    summary_snippet:
+    summary:
       'All regular students appearing for odd semester examinations must clear outstanding fee dues via the college online payment gateway to generate their hall tickets.',
-    is_urgent: true,
+    audiences: ['student'],
+    important_dates: [
+      {
+        kind: 'deadline',
+        label: 'Online Fee Submission Portal Closes',
+        starts_on: '2026-11-18',
+      },
+    ],
+    relationship_status: 'amended',
+    published_at: '2026-11-05',
     source_page_count: 2,
   },
   {
     id: 'notif-gen-2026-003',
     title: 'Annual Inter-College Sports & Athletics Meet 2026: Team Trials and Registration',
+    reference_number: 'KMC/SPT/2026/TRIALS-01',
     category: 'General',
-    publication_date: '2026-11-08',
-    deadline_date: null,
-    audience: 'all',
-    summary_snippet:
+    summary:
       'The Department of Physical Education invites interested students to participate in selection trials for athletics, football, and badminton at the college sports ground.',
-    is_urgent: false,
+    audiences: ['all'],
+    important_dates: [],
+    relationship_status: 'current',
+    published_at: '2026-11-08',
     source_page_count: 1,
   },
   {
     id: 'notif-sch-2026-004',
     title: 'Merit-Cum-Means Scholarship 2026: Application Guidelines & Family Income Certificate Verification',
+    reference_number: 'KMC/SCH/2026/MCM-04',
     category: 'Scholarships',
-    publication_date: '2026-11-01',
-    deadline_date: '2026-11-25',
-    audience: 'student',
-    summary_snippet:
+    summary:
       'Eligible undergraduate students with annual family income below INR 2.5 Lakhs can submit the prescribed application form along with self-attested supporting documents at Counter 4.',
-    is_urgent: false,
+    audiences: ['student'],
+    important_dates: [
+      {
+        kind: 'deadline',
+        label: 'Last Date for Submission of Hard Copies',
+        starts_on: '2026-11-25',
+      },
+    ],
+    relationship_status: 'current',
+    published_at: '2026-11-01',
     source_page_count: 3,
   },
   {
     id: 'notif-fac-2026-005',
     title: 'One-Week Faculty Development Programme (FDP) on Artificial Intelligence and Digital Pedagogy',
+    reference_number: 'CAI/KMC/2026/FDP-AI-01',
     category: 'General',
-    publication_date: '2026-11-12',
-    deadline_date: '2026-11-30',
-    audience: 'faculty',
-    summary_snippet:
+    summary:
       'Organised by the Centre for Artificial Intelligence, this workshop equips faculty members with generative AI research workflows and modern syllabus design methods.',
-    is_urgent: false,
+    audiences: ['faculty'],
+    important_dates: [
+      {
+        kind: 'deadline',
+        label: 'Faculty Online Nomination Deadline',
+        starts_on: '2026-11-30',
+      },
+    ],
+    relationship_status: 'current',
+    published_at: '2026-11-12',
     source_page_count: 1,
   },
   {
     id: 'notif-stf-2026-006',
     title: 'Campus Electrical Substation Maintenance and Scheduled Power Interruption Circular',
+    reference_number: null,
     category: 'General',
-    publication_date: '2026-11-14',
-    deadline_date: null,
-    audience: 'staff',
-    summary_snippet:
+    summary:
       'Essential electrical servicing will take place on Saturday between 10:00 AM and 2:00 PM affecting the administrative block and laboratory wings. Backup generators will support core servers.',
-    is_urgent: false,
+    audiences: ['staff'],
+    important_dates: [],
+    relationship_status: 'current',
+    published_at: '2026-11-14',
     source_page_count: 1,
   },
 ];
@@ -191,9 +221,9 @@ export const mockNoticeDetails: Record<string, NoticeDetail> = {
     related_notices: [
       {
         notice_id: 'notif-adm-2026-001',
-        relationship_type: 'amends',
+        relation: 'amends',
+        direction: 'earlier',
         title: 'Postgraduate Admissions 2026-27: Round 2 Seat Allocation',
-        publication_date: '2026-11-10',
       },
     ],
     field_labels: {
@@ -430,35 +460,28 @@ export function getMockNoticeDetail(id: string): NoticeDetail | undefined {
   const base = mockNotices.find((n) => n.id === id);
   if (!base) return undefined;
 
+  const primaryAudience = (base.audiences[0] || 'unspecified') as NoticeDetail['audiences'][number];
+
   return {
     id: base.id,
-    title: base.title,
-    reference_number: `KMC/NOT/${base.id.toUpperCase()}`,
-    category: base.category,
-    summary: `${base.summary_snippet} (Full official text extracted from university records).`,
+    title: base.title || 'Untitled Notice',
+    reference_number: base.reference_number ?? `KMC/NOT/${base.id.toUpperCase()}`,
+    category: base.category || 'General',
+    summary: `${base.summary || ''} (Full official text extracted from university records).`,
     issuing_authority: 'Kirori Mal College Administration',
-    issue_date: base.publication_date,
-    audiences: [base.audience],
+    issue_date: base.published_at,
+    audiences: [primaryAudience],
     audience_targets: [
       {
-        role: base.audience,
+        role: primaryAudience,
         department: null,
         year: null,
-        detail: `Targeted to ${base.audience}`,
+        detail: `Targeted to ${primaryAudience}`,
       },
     ],
-    important_dates: base.deadline_date
-      ? [
-          {
-            kind: 'deadline',
-            label: 'Submission Deadline',
-            starts_on: base.deadline_date,
-            source_page: 1,
-          },
-        ]
-      : [],
+    important_dates: base.important_dates,
     action_items: ['Refer to the official signed notice document for full compliance instructions.'],
-    relationship_status: 'current',
+    relationship_status: (base.relationship_status as NoticeDetail['relationship_status']) || 'current',
     related_notices: [],
     field_labels: {
       title: 'ai_extracted',
@@ -470,7 +493,7 @@ export function getMockNoticeDetail(id: string): NoticeDetail | undefined {
       filename: `${base.id}.pdf`,
       page_count: base.source_page_count,
     },
-    published_at: `${base.publication_date}T10:00:00Z`,
+    published_at: base.published_at ? `${base.published_at}T10:00:00Z` : '',
   };
 }
 
@@ -501,22 +524,27 @@ export function searchMockNotices(params: SearchParams): SearchResponse {
 
   for (const notice of mockNotices) {
     // Check audience filter
-    if (audienceFilter && notice.audience !== 'all' && notice.audience !== audienceFilter) {
+    if (
+      audienceFilter &&
+      !notice.audiences.includes('all') &&
+      !notice.audiences.includes(audienceFilter)
+    ) {
       continue;
     }
     // Check category filter
-    if (categoryFilter && notice.category.toLowerCase() !== categoryFilter.toLowerCase()) {
+    if (categoryFilter && (notice.category || '').toLowerCase() !== categoryFilter.toLowerCase()) {
       continue;
     }
 
     const detail = mockNoticeDetails[notice.id];
-    const fullText = `${notice.title} ${notice.summary_snippet} ${detail ? detail.summary : ''}`.toLowerCase();
+    const noticeSummary = notice.summary || '';
+    const fullText = `${notice.title || ''} ${noticeSummary} ${detail ? detail.summary : ''}`.toLowerCase();
 
     // Check if any query term matches
     const hasMatch = queryTerms.some((term) => fullText.includes(term));
     if (hasMatch) {
       // Find the best snippet
-      let matchedText = notice.summary_snippet;
+      let matchedText = noticeSummary;
       if (detail && detail.summary) {
         const sentences = detail.summary.split(/\. |\.\n/);
         const matchSentence = sentences.find((s) =>
@@ -530,8 +558,8 @@ export function searchMockNotices(params: SearchParams): SearchResponse {
       matchedItems.push({
         notice: {
           id: notice.id,
-          title: notice.title,
-          summary: notice.summary_snippet,
+          title: notice.title || 'Untitled Notice',
+          summary: noticeSummary,
           relationship_status: 'current',
         },
         matched_text: matchedText,

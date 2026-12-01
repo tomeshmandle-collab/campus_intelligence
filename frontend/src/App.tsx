@@ -1,15 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { checkHealth, HealthResponse } from './services/api';
+import { checkHealth, fetchBriefing, HealthResponse } from './services/api';
 import { PublicLayout } from './components/layout';
 import { NoticeFeed, ErrorReportModal } from './components/notices';
-import { NoticeDetailPage, SearchAndAskPage } from './pages/public';
-import { NoticeDetail } from './types/notice';
+import { NoticeDetailPage, SearchAndAskPage, AboutPage } from './pages/public';
+import { BriefingResponse, NoticeDetail } from './types/notice';
 
 export const App: React.FC = () => {
   const [currentPath, setCurrentPath] = useState<string>(() => window.location.pathname);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState<boolean>(false);
   const [healthError, setHealthError] = useState<string | null>(null);
+  const [briefing, setBriefing] = useState<BriefingResponse | null>(null);
   const [reportedNotice, setReportedNotice] = useState<NoticeDetail | null>(null);
 
   const fetchHealth = async () => {
@@ -33,6 +34,21 @@ export const App: React.FC = () => {
     fetchHealth();
   }, []);
 
+  useEffect(() => {
+    if (!health) return;
+    let isMounted = true;
+    fetchBriefing(undefined, 3)
+      .then((data) => {
+        if (isMounted) setBriefing(data);
+      })
+      .catch(() => {
+        // Silently omit briefing strip if endpoint is unavailable
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [health]);
+
   // Listen to browser navigation popstate (Back/Forward buttons)
   useEffect(() => {
     const handlePopState = () => {
@@ -48,14 +64,19 @@ export const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Determine current route: Notice Detail vs Search & Ask vs Notice Feed
+  // Determine current route: Notice Detail vs Search & Ask vs About vs Notice Feed
   const noticeDetailMatch = currentPath.match(/^\/notices\/([a-zA-Z0-9_-]+)/);
   const activeNoticeId = noticeDetailMatch ? noticeDetailMatch[1] : null;
   const isSearchAndAsk =
     currentPath === '/search' ||
     currentPath.startsWith('/search') ||
     currentPath === '/ask';
+  const isAbout = currentPath === '/about' || currentPath.startsWith('/about/');
   const initialSearchTab: 'search' | 'ask' = currentPath === '/ask' ? 'ask' : 'search';
+
+  const upcomingDeadlines = briefing?.upcoming_deadlines ?? [];
+  const recentChanges = briefing?.sections?.recent_changes ?? [];
+  const hasBriefingItems = upcomingDeadlines.length > 0 || recentChanges.length > 0;
 
   return (
     <PublicLayout currentPath={currentPath} onNavigate={navigate}>
@@ -74,6 +95,8 @@ export const App: React.FC = () => {
             onNoticeSelect={(targetId) => navigate(`/notices/${targetId}`)}
             isMockMode={!health}
           />
+        ) : isAbout ? (
+          <AboutPage onNavigate={navigate} />
         ) : (
           <>
             {/* Page Banner Header */}
@@ -116,6 +139,76 @@ export const App: React.FC = () => {
                 </div>
               </div>
             </header>
+
+            {/* Compact Home Briefing Strip (shown when live briefing data is available) */}
+            {health && hasBriefingItems && (
+              <section
+                aria-label="Campus Briefing Highlights"
+                className="grid grid-cols-1 md:grid-cols-2 gap-4"
+              >
+                {upcomingDeadlines.length > 0 && (
+                  <div className="bg-amber-50/70 border border-amber-200/90 rounded-xl p-4 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-amber-900">
+                        Upcoming Deadlines
+                      </h2>
+                      <span className="text-[11px] font-medium text-amber-700">
+                        {upcomingDeadlines.length} active
+                      </span>
+                    </div>
+                    <ul className="space-y-1.5">
+                      {upcomingDeadlines.map((item) => (
+                        <li key={`${item.notice_id}-${item.starts_on}`}>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/notices/${item.notice_id}`)}
+                            className="w-full text-left flex items-center justify-between gap-3 text-xs sm:text-sm text-amber-950 hover:text-indigo-700 transition-colors"
+                          >
+                            <span className="font-medium truncate">
+                              {item.title || `Notice #${item.notice_id}`}
+                            </span>
+                            <span className="shrink-0 font-mono text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-200">
+                              {item.starts_on}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {recentChanges.length > 0 && (
+                  <div className="bg-indigo-50/60 border border-indigo-200/80 rounded-xl p-4 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-900">
+                        Recent Circular Updates
+                      </h2>
+                      <span className="text-[11px] font-medium text-indigo-700">
+                        {recentChanges.length} recent
+                      </span>
+                    </div>
+                    <ul className="space-y-1.5">
+                      {recentChanges.map((change) => (
+                        <li key={change.notice_id}>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/notices/${change.notice_id}`)}
+                            className="w-full text-left flex items-center justify-between gap-3 text-xs sm:text-sm text-slate-800 hover:text-indigo-700 transition-colors"
+                          >
+                            <span className="font-medium truncate">
+                              {change.title || `Notice #${change.notice_id}`}
+                            </span>
+                            <span className="shrink-0 capitalize text-xs px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 border border-indigo-200">
+                              {change.relation}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            )}
 
             {/* Public Notice Feed with Filter Chips, Skeletons, and Empty State */}
             <NoticeFeed
