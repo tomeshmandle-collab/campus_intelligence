@@ -1,0 +1,540 @@
+[
+  {
+    "id": "kw_01",
+    "query_type": "keyword_search",
+    "query_text": "overdue library books",
+    "expected_behavior": "return_matching_notices",
+    "audience_filter": null,
+    "category_filter": "general",
+    "expected_notice_filenames": [
+      "notice_07_library_book_return.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_07"
+    ],
+    "notes": "Exact keyword match against notice_07 title ('Grace Period for Return of Overdue Library Books')."
+  },
+  {
+    "id": "kw_02",
+    "query_type": "keyword_search",
+    "query_text": "hostel seat allotment",
+    "expected_behavior": "return_matching_notices",
+    "audience_filter": "student",
+    "category_filter": "admissions",
+    "expected_notice_filenames": [
+      "notice_10_hostel_allotment_guidelines.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_10"
+    ],
+    "notes": "Multi-page (4 pages) student admissions notice matching exact title keywords."
+  },
+  {
+    "id": "kw_03",
+    "query_type": "keyword_search",
+    "query_text": "post graduate courses",
+    "expected_behavior": "return_matching_notices",
+    "audience_filter": "student",
+    "category_filter": "admissions",
+    "expected_notice_filenames": [
+      "notice_01_admissions_schedule.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_01"
+    ],
+    "notes": "Category- and audience-filtered keyword search for PG admissions schedule."
+  },
+  {
+    "id": "kw_04",
+    "query_type": "keyword_search",
+    "query_text": "faculty development programme",
+    "expected_behavior": "return_matching_notices",
+    "audience_filter": "faculty",
+    "category_filter": "general",
+    "expected_notice_filenames": [
+      "notice_05_faculty_development_programme.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_05"
+    ],
+    "notes": "Faculty-only target audience filter check."
+  },
+  {
+    "id": "kw_05",
+    "query_type": "keyword_search",
+    "query_text": "staff welfare committee",
+    "expected_behavior": "return_matching_notices",
+    "audience_filter": "staff",
+    "category_filter": "general",
+    "expected_notice_filenames": [
+      "notice_06_staff_welfare_meeting.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_06"
+    ],
+    "notes": "Staff-only target audience filter check."
+  },
+  {
+    "id": "kw_06",
+    "query_type": "keyword_search",
+    "query_text": "canteen tender",
+    "expected_behavior": "return_matching_notices",
+    "audience_filter": "staff",
+    "category_filter": "general",
+    "expected_notice_filenames": [
+      "notice_16_canteen_tender_invitation.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_16"
+    ],
+    "notes": "Multi-page scanned-labelled staff notice for college canteen operations tender."
+  },
+  {
+    "id": "kw_07",
+    "query_type": "keyword_search",
+    "query_text": "merit scholarship guidelines",
+    "expected_behavior": "return_matching_notices",
+    "audience_filter": "student",
+    "category_filter": null,
+    "expected_notice_filenames": [
+      "notice_04_merit_scholarship_guidelines.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_04"
+    ],
+    "notes": "Multi-page (3 pages) student notice. category_filter is null because manifest category 'Scholarships' has no direct snake_case equivalent in API_CONTRACTS.md §5.2."
+  },
+  {
+    "id": "kw_08",
+    "query_type": "keyword_search",
+    "query_text": "grievance redressal committee",
+    "expected_behavior": "return_matching_notices",
+    "audience_filter": "unspecified",
+    "category_filter": "general",
+    "expected_notice_filenames": [
+      "notice_15_grievance_cell_constitution.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_15"
+    ],
+    "notes": "Verifies unspecified audience is distinct from all: returned under 'unspecified' filter (and unfiltered 'all'), never under 'student', 'faculty', or 'staff'."
+  },
+  {
+    "id": "qa_01",
+    "query_type": "answerable_qa",
+    "query_text": "What is the deadline for Post Graduate course admissions 2026-27?",
+    "expected_behavior": "answered_with_citation",
+    "audience_filter": "student",
+    "category_filter": "admissions",
+    "expected_notice_filenames": [
+      "notice_01_admissions_schedule.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_01"
+    ],
+    "expected_answer": "The deadline for Post Graduate course admissions 2026-27 is 2026-08-25.",
+    "sources": [
+      {
+        "filename": "notice_01_admissions_schedule.pdf",
+        "notice_alias": "notice_01",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "CRITICAL DATE: Applications/submissions close strictly on 2026-08-25."
+      }
+    ],
+    "notes": "Single-page digital admissions notice with explicit deadline."
+  },
+  {
+    "id": "qa_02",
+    "query_type": "answerable_qa",
+    "query_text": "When is the deadline to apply for the Merit-Cum-Means Scholarship 2026?",
+    "expected_behavior": "answered_with_citation",
+    "audience_filter": "student",
+    "category_filter": null,
+    "expected_notice_filenames": [
+      "notice_04_merit_scholarship_guidelines.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_04"
+    ],
+    "expected_answer": "The deadline for the Merit-Cum-Means Scholarship Application Guidelines 2026 is 2026-09-10.",
+    "sources": [
+      {
+        "filename": "notice_04_merit_scholarship_guidelines.pdf",
+        "notice_alias": "notice_04",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "CRITICAL DATE: Applications/submissions close strictly on 2026-09-10."
+      }
+    ],
+    "notes": "category_filter is null because manifest category 'Scholarships' has no direct snake_case equivalent in API_CONTRACTS.md §5.2."
+  },
+  {
+    "id": "qa_03",
+    "query_type": "answerable_qa",
+    "query_text": "What is the registration deadline for the One-Week Faculty Development Programme on AI and Pedagogy?",
+    "expected_behavior": "answered_with_citation",
+    "audience_filter": "faculty",
+    "category_filter": "general",
+    "expected_notice_filenames": [
+      "notice_05_faculty_development_programme.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_05"
+    ],
+    "expected_answer": "The deadline for the One-Week Faculty Development Programme on AI and Pedagogy is 2026-08-15.",
+    "sources": [
+      {
+        "filename": "notice_05_faculty_development_programme.pdf",
+        "notice_alias": "notice_05",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "CRITICAL DATE: Applications/submissions close strictly on 2026-08-15."
+      }
+    ],
+    "notes": "Faculty-only notice with explicit deadline on page 1."
+  },
+  {
+    "id": "qa_04",
+    "query_type": "answerable_qa",
+    "query_text": "By what date must overdue library books be returned under the grace period notice?",
+    "expected_behavior": "answered_with_citation",
+    "audience_filter": "student",
+    "category_filter": "general",
+    "expected_notice_filenames": [
+      "notice_07_library_book_return.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_07"
+    ],
+    "expected_answer": "Under the Grace Period for Return of Overdue Library Books notice, the deadline is 2026-09-20.",
+    "sources": [
+      {
+        "filename": "notice_07_library_book_return.pdf",
+        "notice_alias": "notice_07",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "CRITICAL DATE: Applications/submissions close strictly on 2026-09-20."
+      }
+    ],
+    "notes": "Verifies deadline extraction from notice_07 without fabricating a fine amount."
+  },
+  {
+    "id": "qa_05",
+    "query_type": "answerable_qa",
+    "query_text": "When was the Annual Inter-College Sports Meet 2026 notice issued, and does it specify a deadline?",
+    "expected_behavior": "answered_with_citation",
+    "audience_filter": "all",
+    "category_filter": "general",
+    "expected_notice_filenames": [
+      "notice_03_annual_sports_day.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_03"
+    ],
+    "expected_answer": "The notice is dated 2026-09-15 and has no explicit deadline date (DEADLINE: N/A).",
+    "sources": [
+      {
+        "filename": "notice_03_annual_sports_day.pdf",
+        "notice_alias": "notice_03",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "DATE OF NOTICE: 2026-09-15"
+      },
+      {
+        "filename": "notice_03_annual_sports_day.pdf",
+        "notice_alias": "notice_03",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "Notes: No explicit deadline date; applicable to all college members."
+      }
+    ],
+    "notes": "Tests notices with no deadline so Q&A does not invent one."
+  },
+  {
+    "id": "qa_06",
+    "query_type": "answerable_qa",
+    "query_text": "What is the deadline in the Hostel Seat Allotment List and Mess Fee Payment Schedule notice?",
+    "expected_behavior": "answered_with_citation",
+    "audience_filter": "student",
+    "category_filter": "admissions",
+    "expected_notice_filenames": [
+      "notice_10_hostel_allotment_guidelines.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_10"
+    ],
+    "expected_answer": "The deadline stated in the Hostel Seat Allotment List and Mess Fee Payment Schedule notice is 2026-08-30.",
+    "sources": [
+      {
+        "filename": "notice_10_hostel_allotment_guidelines.pdf",
+        "notice_alias": "notice_10",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "CRITICAL DATE: Applications/submissions close strictly on 2026-08-30."
+      }
+    ],
+    "notes": "Multi-page (4 pages) hostel allotment notice; deadline appears on page 1."
+  },
+  {
+    "id": "qa_07",
+    "query_type": "answerable_qa",
+    "query_text": "Who is the Two-Day Hands-on Workshop on Research Methodology intended for, and what is its deadline?",
+    "expected_behavior": "answered_with_citation",
+    "audience_filter": "faculty",
+    "category_filter": "general",
+    "expected_notice_filenames": [
+      "notice_14_research_methodology_workshop.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_14"
+    ],
+    "expected_answer": "The workshop is for faculty and research scholars, and the deadline is 2026-09-02.",
+    "sources": [
+      {
+        "filename": "notice_14_research_methodology_workshop.pdf",
+        "notice_alias": "notice_14",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "Notes: Workshop for faculty and research scholars; schedule table on page 2."
+      },
+      {
+        "filename": "notice_14_research_methodology_workshop.pdf",
+        "notice_alias": "notice_14",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "CRITICAL DATE: Applications/submissions close strictly on 2026-09-02."
+      }
+    ],
+    "notes": "Multi-page (2 pages) faculty workshop notice."
+  },
+  {
+    "id": "qa_08",
+    "query_type": "answerable_qa",
+    "query_text": "What is the submission deadline for the Tender Notice for College Canteen Operations 2026-27?",
+    "expected_behavior": "answered_with_citation",
+    "audience_filter": "staff",
+    "category_filter": "general",
+    "expected_notice_filenames": [
+      "notice_16_canteen_tender_invitation.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_16"
+    ],
+    "expected_answer": "The deadline for the Tender Notice for College Canteen Operations 2026-27 is 2026-09-05.",
+    "sources": [
+      {
+        "filename": "notice_16_canteen_tender_invitation.pdf",
+        "notice_alias": "notice_16",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "CRITICAL DATE: Applications/submissions close strictly on 2026-09-05."
+      }
+    ],
+    "notes": "Staff-targeted notice (flagged is_scanned=true in manifest; current fixture PDF contains text stream)."
+  },
+  {
+    "id": "un_01",
+    "query_type": "unanswerable_qa",
+    "query_text": "What is today's lunch menu in the college canteen?",
+    "expected_behavior": "not_found",
+    "audience_filter": null,
+    "category_filter": null,
+    "expected_notice_filenames": [],
+    "expected_notice_aliases": [],
+    "expected_answer": null,
+    "sources": [],
+    "notes": "Out of scope: notice_16 covers a canteen operations tender, not daily food menus."
+  },
+  {
+    "id": "un_02",
+    "query_type": "unanswerable_qa",
+    "query_text": "What is the exact daily fine amount in rupees for returning an overdue library book?",
+    "expected_behavior": "not_found",
+    "audience_filter": "student",
+    "category_filter": "general",
+    "expected_notice_filenames": [],
+    "expected_notice_aliases": [],
+    "expected_answer": null,
+    "sources": [],
+    "notes": "Near-miss trap: notice_07 states a grace period deadline (2026-09-20) but does not specify any per-day fine amount."
+  },
+  {
+    "id": "un_03",
+    "query_type": "unanswerable_qa",
+    "query_text": "What is the exact examination fee amount in rupees for Semester III?",
+    "expected_behavior": "not_found",
+    "audience_filter": "student",
+    "category_filter": "examination",
+    "expected_notice_filenames": [],
+    "expected_notice_aliases": [],
+    "expected_answer": null,
+    "sources": [],
+    "notes": "Near-miss trap: notice_02 page 1 mentions a fee breakdown table note, but page 2 contains no actual rupee amounts."
+  },
+  {
+    "id": "un_04",
+    "query_type": "unanswerable_qa",
+    "query_text": "What is the campus Wi-Fi password for students?",
+    "expected_behavior": "not_found",
+    "audience_filter": "student",
+    "category_filter": null,
+    "expected_notice_filenames": [],
+    "expected_notice_aliases": [],
+    "expected_answer": null,
+    "sources": [],
+    "notes": "Completely out-of-scope question with no matching notice."
+  },
+  {
+    "id": "un_05",
+    "query_type": "unanswerable_qa",
+    "query_text": "At what exact clock hours will the water supply interruption start and end?",
+    "expected_behavior": "not_found",
+    "audience_filter": "all",
+    "category_filter": "general",
+    "expected_notice_filenames": [],
+    "expected_notice_aliases": [],
+    "expected_answer": null,
+    "sources": [],
+    "notes": "Near-miss trap: notice_13 mentions 'timestamped water maintenance hours' in its note line but provides no clock times."
+  },
+  {
+    "id": "un_06",
+    "query_type": "unanswerable_qa",
+    "query_text": "What is the personal phone number of the Student Grievance Redressal Committee chairperson?",
+    "expected_behavior": "not_found",
+    "audience_filter": "unspecified",
+    "category_filter": "general",
+    "expected_notice_filenames": [],
+    "expected_notice_aliases": [],
+    "expected_answer": null,
+    "sources": [],
+    "notes": "Out of scope and privacy boundary: notice_15 contains no personal phone numbers or member names."
+  },
+  {
+    "id": "am_01",
+    "query_type": "amended_qa",
+    "query_text": "What is the current deadline for online examination form submission after the extension notice?",
+    "expected_behavior": "reflect_latest_amended_notice",
+    "audience_filter": "student",
+    "category_filter": "examination",
+    "expected_notice_filenames": [
+      "notice_11_extension_exam_form_deadline.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_11"
+    ],
+    "superseded_notice_filenames": [
+      "notice_02_exam_fee_submission.pdf"
+    ],
+    "expected_answer": "The current extended deadline is 2026-09-24 according to the later notice dated 2026-09-17 (Extension of Last Date for Online Examination Form Submission), which references earlier Notice No. 02.",
+    "sources": [
+      {
+        "filename": "notice_11_extension_exam_form_deadline.pdf",
+        "notice_alias": "notice_11",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "CRITICAL DATE: Applications/submissions close strictly on 2026-09-24."
+      },
+      {
+        "filename": "notice_11_extension_exam_form_deadline.pdf",
+        "notice_alias": "notice_11",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "Notes: Amended / superseded notice referencing earlier Notice No. 02 with new extended deadline."
+      },
+      {
+        "filename": "notice_02_exam_fee_submission.pdf",
+        "notice_alias": "notice_02",
+        "page": 1,
+        "role": "superseded",
+        "excerpt": "CRITICAL DATE: Applications/submissions close strictly on 2026-09-18."
+      }
+    ],
+    "notes": "Authoritative answer must use the later notice (notice_11, 2026-09-24), not the earlier notice (notice_02, 2026-09-18)."
+  },
+  {
+    "id": "am_02",
+    "query_type": "amended_qa",
+    "query_text": "Was the 2026-09-18 deadline in Examination Notice No. 02 extended, and what is the new deadline?",
+    "expected_behavior": "reflect_latest_amended_notice",
+    "audience_filter": "student",
+    "category_filter": "examination",
+    "expected_notice_filenames": [
+      "notice_11_extension_exam_form_deadline.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_11"
+    ],
+    "superseded_notice_filenames": [
+      "notice_02_exam_fee_submission.pdf"
+    ],
+    "expected_answer": "Yes. Earlier Notice No. 02 (dated 2026-09-01) stated a deadline of 2026-09-18, and the later extension notice dated 2026-09-17 sets the new extended deadline to 2026-09-24.",
+    "sources": [
+      {
+        "filename": "notice_11_extension_exam_form_deadline.pdf",
+        "notice_alias": "notice_11",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "Notes: Amended / superseded notice referencing earlier Notice No. 02 with new extended deadline."
+      },
+      {
+        "filename": "notice_11_extension_exam_form_deadline.pdf",
+        "notice_alias": "notice_11",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "CRITICAL DATE: Applications/submissions close strictly on 2026-09-24."
+      },
+      {
+        "filename": "notice_02_exam_fee_submission.pdf",
+        "notice_alias": "notice_02",
+        "page": 1,
+        "role": "superseded",
+        "excerpt": "CRITICAL DATE: Applications/submissions close strictly on 2026-09-18."
+      }
+    ],
+    "notes": "Tests comparison between earlier Notice No. 02 and later authoritative Notice No. 11 while clearly keeping history."
+  },
+  {
+    "id": "am_03",
+    "query_type": "amended_qa",
+    "query_text": "Which notice is authoritative for the online examination form submission deadline: the 2026-09-01 notice or the 2026-09-17 notice?",
+    "expected_behavior": "reflect_latest_amended_notice",
+    "audience_filter": "student",
+    "category_filter": "examination",
+    "expected_notice_filenames": [
+      "notice_11_extension_exam_form_deadline.pdf"
+    ],
+    "expected_notice_aliases": [
+      "notice_11"
+    ],
+    "superseded_notice_filenames": [
+      "notice_02_exam_fee_submission.pdf"
+    ],
+    "expected_answer": "The later notice dated 2026-09-17 (Extension of Last Date for Online Examination Form Submission) is authoritative and specifies the extended deadline of 2026-09-24.",
+    "sources": [
+      {
+        "filename": "notice_11_extension_exam_form_deadline.pdf",
+        "notice_alias": "notice_11",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "DATE OF NOTICE: 2026-09-17"
+      },
+      {
+        "filename": "notice_11_extension_exam_form_deadline.pdf",
+        "notice_alias": "notice_11",
+        "page": 1,
+        "role": "authoritative",
+        "excerpt": "CRITICAL DATE: Applications/submissions close strictly on 2026-09-24."
+      },
+      {
+        "filename": "notice_02_exam_fee_submission.pdf",
+        "notice_alias": "notice_02",
+        "page": 1,
+        "role": "superseded",
+        "excerpt": "DATE OF NOTICE: 2026-09-01"
+      }
+    ],
+    "notes": "Explicitly verifies conflict resolution favors the later confirmed amendment/extension notice."
+  }
+]
