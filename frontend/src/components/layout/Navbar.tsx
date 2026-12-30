@@ -123,6 +123,12 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath = '/', onNavigate })
           <div className="hidden md:flex items-center space-x-3">
             <a
               href="/login"
+              onClick={(e) => {
+                if (onNavigate) {
+                  e.preventDefault();
+                  onNavigate('/login');
+                }
+              }}
               className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 hover:text-slate-900 hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all"
             >
               <svg
@@ -263,7 +269,13 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath = '/', onNavigate })
             <div className="pt-6 border-t border-slate-100 space-y-4">
               <a
                 href="/login"
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={(e) => {
+                  setMobileMenuOpen(false);
+                  if (onNavigate) {
+                    e.preventDefault();
+                    onNavigate('/login');
+                  }
+                }}
                 className="w-full inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 hover:text-slate-900 hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
               >
                 <svg
