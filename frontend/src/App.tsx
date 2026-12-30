@@ -3,6 +3,11 @@ import { checkHealth, fetchBriefing, HealthResponse } from './services/api';
 import { PublicLayout } from './components/layout';
 import { NoticeFeed, ErrorReportModal } from './components/notices';
 import { NoticeDetailPage, SearchAndAskPage, AboutPage } from './pages/public';
+import { LoginPage } from './pages/admin/LoginPage';
+import { ReviewQueuePage } from './pages/admin/ReviewQueuePage';
+import { NoticeReviewDetailPage } from './pages/admin/NoticeReviewDetailPage';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
+import { AuthProvider } from './context/AuthContext';
 import { BriefingResponse, NoticeDetail } from './types/notice';
 
 export const App: React.FC = () => {
@@ -64,7 +69,18 @@ export const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Determine current route: Notice Detail vs Search & Ask vs About vs Notice Feed
+  // Determine current route: Admin vs Public routes
+  const isLogin = currentPath === '/login' || currentPath.startsWith('/login/');
+  const adminReviewDetailMatch = currentPath.match(/^\/admin\/review\/([^/?#]+)/);
+  let adminReviewNoticeId: string | null = null;
+  if (adminReviewDetailMatch) {
+    try {
+      adminReviewNoticeId = decodeURIComponent(adminReviewDetailMatch[1]);
+    } catch {
+      adminReviewNoticeId = adminReviewDetailMatch[1];
+    }
+  }
+  const isAdminReviewQueue = currentPath === '/admin/review' || currentPath === '/admin/review/';
   const noticeDetailMatch = currentPath.match(/^\/notices\/([a-zA-Z0-9_-]+)/);
   const activeNoticeId = noticeDetailMatch ? noticeDetailMatch[1] : null;
   const isSearchAndAsk =
@@ -79,10 +95,21 @@ export const App: React.FC = () => {
   const hasBriefingItems = upcomingDeadlines.length > 0 || recentChanges.length > 0;
 
   return (
-    <PublicLayout currentPath={currentPath} onNavigate={navigate}>
-      <div className="space-y-8 pb-10">
-        {/* Conditional Page Content */}
-        {activeNoticeId ? (
+    <AuthProvider>
+      <PublicLayout currentPath={currentPath} onNavigate={navigate}>
+        <div className="space-y-8 pb-10">
+          {/* Conditional Page Content */}
+          {isLogin ? (
+            <LoginPage redirectTo="/admin/review" onNavigate={navigate} />
+          ) : adminReviewNoticeId ? (
+            <ProtectedRoute onRedirect={navigate}>
+              <NoticeReviewDetailPage noticeId={adminReviewNoticeId} onNavigate={navigate} />
+            </ProtectedRoute>
+          ) : isAdminReviewQueue ? (
+            <ProtectedRoute onRedirect={navigate}>
+              <ReviewQueuePage onNavigate={navigate} />
+            </ProtectedRoute>
+          ) : activeNoticeId ? (
           <NoticeDetailPage
             noticeId={activeNoticeId}
             onBack={() => navigate('/notices')}
@@ -224,8 +251,9 @@ export const App: React.FC = () => {
           onClose={() => setReportedNotice(null)}
           isMockMode={!health}
         />
-      </div>
-    </PublicLayout>
+        </div>
+      </PublicLayout>
+    </AuthProvider>
   );
 };
 
