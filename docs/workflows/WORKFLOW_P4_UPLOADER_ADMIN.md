@@ -109,7 +109,7 @@ Before you begin any task:
 ---
 
 ### Issue P4-5 (Phase 3): Notice Management Table, Withdrawal Confirmation & Report Inbox
-- **Branch Name:** `feat/notice-management-list`
+- **Branch Name:** 
 - **Working Directory:** `frontend/src/`
 - **Scope:** All-notices management dashboard, notice withdrawal modal, and user report resolution.
 
@@ -124,12 +124,14 @@ Before you begin any task:
 >   - Updates local notice badge to 'withdrawn'."
 
 #### 🔹 Prompt 2: User Error Report Inbox
-> "Read `docs/API_CONTRACTS.md` Sections 8.9 and 8.11.
-> In `src/components/admin/ErrorReportInbox.tsx`:
-> - Display list of error reports submitted by students.
-> - Show: Notice Title, Issue Category, Student Comment, Date Submitted.
-> - Action buttons: 'Mark Resolved' or 'Dismiss Report' with comment.
-> - Submits `PATCH /api/v1/uploader/reports/{report_id}`."
+> "Read `docs/API_CONTRACTS.md` Sections 8.8 and 8.10.
+> In `src/pages/admin/NoticeManagementPage.tsx`:
+> - Tabs: 'All Notices', 'Published', 'Held', 'Withdrawn'.
+> - Search bar and category filter.
+> - Action button: 'Withdraw Notice'. Opens confirmation dialog:
+>   - Requires entering a withdrawal reason (e.g., 'Postponed by Principal').
+>   - Submits `POST /api/v1/uploader/notices/{id}/withdraw`.
+>   - Updates local notice badge to 'withdrawn'."
 
 ---
 

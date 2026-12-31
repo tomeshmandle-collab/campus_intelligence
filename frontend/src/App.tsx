@@ -6,6 +6,7 @@ import { NoticeDetailPage, SearchAndAskPage, AboutPage } from './pages/public';
 import { LoginPage } from './pages/admin/LoginPage';
 import { ReviewQueuePage } from './pages/admin/ReviewQueuePage';
 import { NoticeReviewDetailPage } from './pages/admin/NoticeReviewDetailPage';
+import { NoticeManagementPage } from './pages/admin/NoticeManagementPage';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { BriefingResponse, NoticeDetail } from './types/notice';
@@ -81,6 +82,7 @@ export const App: React.FC = () => {
     }
   }
   const isAdminReviewQueue = currentPath === '/admin/review' || currentPath === '/admin/review/';
+  const isAdminNotices = currentPath === '/admin/notices' || currentPath === '/admin/notices/';
   const noticeDetailMatch = currentPath.match(/^\/notices\/([a-zA-Z0-9_-]+)/);
   const activeNoticeId = noticeDetailMatch ? noticeDetailMatch[1] : null;
   const isSearchAndAsk =
@@ -108,6 +110,10 @@ export const App: React.FC = () => {
           ) : isAdminReviewQueue ? (
             <ProtectedRoute onRedirect={navigate}>
               <ReviewQueuePage onNavigate={navigate} />
+            </ProtectedRoute>
+          ) : isAdminNotices ? (
+            <ProtectedRoute onRedirect={navigate}>
+              <NoticeManagementPage onNavigate={navigate} />
             </ProtectedRoute>
           ) : activeNoticeId ? (
           <NoticeDetailPage
