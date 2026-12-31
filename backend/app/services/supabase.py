@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import logging
+import re
 from typing import Any, Dict, List, Optional, Tuple
 import httpx
 from fastapi import HTTPException, status
@@ -28,6 +29,8 @@ class SupabaseService:
         self._in_memory_storage: Dict[str, bytes] = {}
         self._in_memory_notices: Dict[str, Dict[str, Any]] = {}
         self._in_memory_notice_pages: Dict[str, List[Dict[str, Any]]] = {}
+        self._in_memory_notice_chunks: Dict[str, List[Dict[str, Any]]] = {}
+        self._in_memory_notice_chunk_seq: int = 0
         self._in_memory_field_sources: Dict[str, List[Dict[str, Any]]] = {}
         self._in_memory_notice_edits: Dict[str, List[Dict[str, Any]]] = {}
         self._in_memory_relationships: Dict[int, Dict[str, Any]] = {}
@@ -69,6 +72,52 @@ class SupabaseService:
         self._in_memory_notice_pages[notice_id] = rows
         logger.info("Saved %d page(s) to in-memory notice_pages for %s", len(rows), notice_id)
         return rows
+
+    @staticmethod
+    def _prepare_notice_chunk_rows(
+        notice_id: str, chunks: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
+        """Normalize notice_chunks payloads to match 001_initial_schema.sql.
+
+        ``search_vector`` is a generated PostgreSQL tsvector column and must not
+        be included in insert payloads.
+        """
+        rows: List[Dict[str, Any]] = []
+        for chunk in chunks:
+            page_number = int(chunk["page_number"])
+            if page_number < 1:
+                raise ValueError(f"Chunk page_number must be >= 1, got {page_number}.")
+            chunk_text = str(chunk.get("chunk_text") or "").strip()
+            if not chunk_text:
+                continue
+            rows.append(
+                {
+                    "notice_id": notice_id,
+                    "page_number": page_number,
+                    "chunk_text": chunk_text,
+                }
+            )
+        return rows
+
+    def _save_notice_chunks_in_memory(
+        self, notice_id: str, rows: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        stored: List[Dict[str, Any]] = []
+        for row in rows:
+            self._in_memory_notice_chunk_seq += 1
+            stored.append(
+                {
+                    "id": self._in_memory_notice_chunk_seq,
+                    "created_at": now_iso,
+                    **row,
+                }
+            )
+        self._in_memory_notice_chunks[notice_id] = stored
+        logger.info(
+            "Saved %d chunk(s) to in-memory notice_chunks for %s", len(stored), notice_id
+        )
+        return [dict(item) for item in stored]
 
     async def upload_file(
         self,
@@ -441,6 +490,314 @@ class SupabaseService:
         pages = list(self._in_memory_notice_pages.get(notice_id, []))
         pages.sort(key=lambda p: int(p.get("page_number", 0)))
         return [dict(p) for p in pages]
+
+    async def replace_notice_chunks(
+        self, notice_id: str, chunks: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
+        """Replace all ``notice_chunks`` rows for a notice (async).
+
+        PostgreSQL populates the generated ``search_vector`` tsvector column
+        automatically on insert.
+        """
+        rows = self._prepare_notice_chunk_rows(notice_id, chunks)
+        if self._use_live_supabase:
+            delete_url = f"{self.url}/rest/v1/notice_chunks?notice_id=eq.{notice_id}"
+            insert_url = f"{self.url}/rest/v1/notice_chunks"
+            try:
+                async with httpx.AsyncClient(timeout=15.0) as client:
+                    del_resp = await client.delete(delete_url, headers=self._rest_headers())
+                    if del_resp.status_code not in (200, 204):
+                        logger.error(
+                            "Supabase PostgREST error deleting notice_chunks (%s): %s",
+                            del_resp.status_code,
+                            del_resp.text,
+                        )
+                        raise HTTPException(
+                            status_code=status.HTTP_502_BAD_GATEWAY,
+                            detail="Failed to clear existing notice chunks in database.",
+                        )
+                    if not rows:
+                        return []
+                    resp = await client.post(
+                        insert_url, json=rows, headers=self._rest_headers()
+                    )
+                    if resp.status_code not in (200, 201):
+                        logger.error(
+                            "Supabase PostgREST error saving notice_chunks (%s): %s",
+                            resp.status_code,
+                            resp.text,
+                        )
+                        raise HTTPException(
+                            status_code=status.HTTP_502_BAD_GATEWAY,
+                            detail="Failed to store notice chunks in database.",
+                        )
+                    results = resp.json()
+                    return results if isinstance(results, list) else rows
+            except httpx.RequestError as exc:
+                logger.error("Database connection failed saving notice_chunks: %s", exc)
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail="Database service unavailable.",
+                )
+        return self._save_notice_chunks_in_memory(notice_id, rows)
+
+    def replace_notice_chunks_sync(
+        self, notice_id: str, chunks: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
+        """Replace all ``notice_chunks`` rows for a notice (sync)."""
+        rows = self._prepare_notice_chunk_rows(notice_id, chunks)
+        if self._use_live_supabase:
+            delete_url = f"{self.url}/rest/v1/notice_chunks?notice_id=eq.{notice_id}"
+            insert_url = f"{self.url}/rest/v1/notice_chunks"
+            try:
+                with httpx.Client(timeout=15.0) as client:
+                    del_resp = client.delete(delete_url, headers=self._rest_headers())
+                    if del_resp.status_code not in (200, 204):
+                        logger.error(
+                            "Supabase PostgREST error deleting notice_chunks (%s): %s",
+                            del_resp.status_code,
+                            del_resp.text,
+                        )
+                        raise RuntimeError(
+                            f"Failed to clear notice_chunks: HTTP {del_resp.status_code}"
+                        )
+                    if not rows:
+                        return []
+                    resp = client.post(
+                        insert_url, json=rows, headers=self._rest_headers()
+                    )
+                    if resp.status_code not in (200, 201):
+                        logger.error(
+                            "Supabase PostgREST error saving notice_chunks (%s): %s",
+                            resp.status_code,
+                            resp.text,
+                        )
+                        raise RuntimeError(
+                            f"Failed to save notice_chunks: HTTP {resp.status_code}"
+                        )
+                    results = resp.json()
+                    return results if isinstance(results, list) else rows
+            except httpx.RequestError as exc:
+                logger.error("Database connection failed saving notice_chunks: %s", exc)
+                raise RuntimeError(
+                    "Database service unavailable while saving notice_chunks."
+                ) from exc
+        return self._save_notice_chunks_in_memory(notice_id, rows)
+
+    async def get_notice_chunks(self, notice_id: str) -> List[Dict[str, Any]]:
+        """Retrieve ordered ``notice_chunks`` records for a notice."""
+        if self._use_live_supabase:
+            endpoint = (
+                f"{self.url}/rest/v1/notice_chunks"
+                f"?notice_id=eq.{notice_id}&order=page_number.asc,id.asc"
+                "&select=id,notice_id,page_number,chunk_text,created_at"
+            )
+            try:
+                async with httpx.AsyncClient(timeout=15.0) as client:
+                    resp = await client.get(endpoint, headers=self._rest_headers())
+                    if resp.status_code != 200:
+                        logger.error(
+                            "Supabase PostgREST error fetching notice_chunks (%s): %s",
+                            resp.status_code,
+                            resp.text,
+                        )
+                        raise HTTPException(
+                            status_code=status.HTTP_502_BAD_GATEWAY,
+                            detail="Failed to fetch notice chunks.",
+                        )
+                    rows = resp.json()
+                    return rows if isinstance(rows, list) else []
+            except httpx.RequestError as exc:
+                logger.error("Database connection failed fetching notice_chunks: %s", exc)
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail="Database service unavailable.",
+                )
+
+        chunks = list(self._in_memory_notice_chunks.get(notice_id, []))
+        chunks.sort(key=lambda c: (int(c.get("page_number", 0)), int(c.get("id", 0))))
+        return [dict(c) for c in chunks]
+
+    @staticmethod
+    def _parse_websearch_query(query: str) -> Tuple[List[str], List[str]]:
+        """Parse basic websearch_to_tsquery-style phrases, positive terms, and -negations."""
+        positives: List[str] = []
+        negatives: List[str] = []
+        for match in re.finditer(r'(-?)"([^"]+)"|(-?)([^\s"]+)', query.lower()):
+            neg_phrase, phrase, neg_term, term = match.groups()
+            if phrase is not None:
+                cleaned = re.sub(r"\s+", " ", phrase).strip()
+                if not cleaned:
+                    continue
+                if neg_phrase == "-":
+                    negatives.append(cleaned)
+                else:
+                    positives.append(cleaned)
+            elif term is not None:
+                cleaned = re.sub(r"[^a-z0-9_-]", "", term)
+                if not cleaned or cleaned in {"or", "and"}:
+                    continue
+                if neg_term == "-":
+                    negatives.append(cleaned)
+                else:
+                    positives.append(cleaned)
+        return positives, negatives
+
+    @staticmethod
+    def _build_plain_snippet(text: str, terms: List[str], max_chars: int = 240) -> str:
+        """Return a plain-text excerpt centered around the first matching term."""
+        clean_text = re.sub(r"\s+", " ", text).strip()
+        if len(clean_text) <= max_chars:
+            return clean_text
+        lowered = clean_text.lower()
+        first_pos = -1
+        for term in terms:
+            pos = lowered.find(term)
+            if pos != -1 and (first_pos == -1 or pos < first_pos):
+                first_pos = pos
+        if first_pos == -1:
+            return clean_text[: max_chars - 3].rstrip() + "..."
+        start = max(0, first_pos - max_chars // 3)
+        end = min(len(clean_text), start + max_chars)
+        snippet = clean_text[start:end].strip()
+        if start > 0:
+            snippet = "..." + snippet
+        if end < len(clean_text):
+            snippet = snippet + "..."
+        return snippet
+
+    async def search_published_chunks(
+        self,
+        *,
+        query: str,
+        audience: Optional[str] = None,
+        category: Optional[str] = None,
+        limit: int = 20,
+        offset: int = 0,
+        deduplicate: bool = True,
+    ) -> Tuple[List[Dict[str, Any]], int]:
+        """Search published notice chunks using PostgreSQL FTS RPC (or in-memory mock)."""
+        cleaned_query = (query or "").strip()
+        if not cleaned_query:
+            return [], 0
+
+        if self._use_live_supabase:
+            endpoint = f"{self.url}/rest/v1/rpc/search_published_notice_chunks"
+            payload = {
+                "p_query": cleaned_query,
+                "p_audience": audience,
+                "p_category": category,
+                "p_limit": limit,
+                "p_offset": offset,
+                "p_deduplicate": deduplicate,
+            }
+            try:
+                async with httpx.AsyncClient(timeout=15.0) as client:
+                    resp = await client.post(
+                        endpoint, json=payload, headers=self._rest_headers()
+                    )
+                    if resp.status_code != 200:
+                        logger.error(
+                            "Supabase RPC error searching notice_chunks (%s): %s",
+                            resp.status_code,
+                            resp.text,
+                        )
+                        raise HTTPException(
+                            status_code=status.HTTP_502_BAD_GATEWAY,
+                            detail="Search service failed while querying published notices.",
+                        )
+                    rows = resp.json()
+                    if not isinstance(rows, list) or not rows:
+                        return [], 0
+                    total = int(rows[0].get("total_count") or len(rows))
+                    return rows, total
+            except httpx.RequestError as exc:
+                logger.error("Database connection failed during search RPC: %s", exc)
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail="Database service unavailable.",
+                )
+
+        # In-memory fallback mirroring SQL RPC semantics strictly for mock/test runs.
+        positives, negatives = self._parse_websearch_query(cleaned_query)
+        if not positives:
+            return [], 0
+
+        matches: List[Dict[str, Any]] = []
+        for notice_id, chunks in self._in_memory_notice_chunks.items():
+            notice = self._in_memory_notices.get(notice_id)
+            if not notice or notice.get("publication_status") != "published":
+                continue
+
+            notice_audience = (notice.get("audience") or "unspecified").lower()
+            if audience and audience != "all":
+                if audience in ("student", "faculty", "staff"):
+                    if notice_audience not in (audience, "all"):
+                        continue
+                elif audience == "unspecified":
+                    if notice_audience != "unspecified":
+                        continue
+                else:
+                    continue
+
+            if category and (notice.get("category") or "").lower() != category.lower():
+                continue
+
+            sort_ts = str(
+                notice.get("published_at")
+                or notice.get("updated_at")
+                or notice.get("created_at")
+                or ""
+            )
+
+            for chunk in chunks:
+                text = str(chunk.get("chunk_text") or "")
+                lowered = text.lower()
+                if any(neg in lowered for neg in negatives):
+                    continue
+                if not all(pos in lowered for pos in positives):
+                    continue
+
+                hit_count = sum(lowered.count(pos) for pos in positives)
+                word_count = max(1, len(lowered.split()))
+                rank = round(hit_count / (word_count ** 0.5), 6)
+
+                matches.append(
+                    {
+                        "notice_id": notice_id,
+                        "title": notice.get("title"),
+                        "summary": notice.get("summary"),
+                        "relationship_status": notice.get("relationship_status") or "current",
+                        "matched_text": self._build_plain_snippet(text, positives),
+                        "source_page": int(chunk.get("page_number", 1)),
+                        "rank": rank,
+                        "_sort_ts": sort_ts,
+                        "_chunk_id": int(chunk.get("id", 0)),
+                    }
+                )
+
+        # Stable multi-key sort: rank DESC, sort_ts DESC, source_page ASC, chunk_id ASC
+        matches.sort(key=lambda r: (r["source_page"], r["_chunk_id"]))
+        matches.sort(key=lambda r: r["_sort_ts"], reverse=True)
+        matches.sort(key=lambda r: r["rank"], reverse=True)
+
+        if deduplicate:
+            deduped: List[Dict[str, Any]] = []
+            seen_notices: set[str] = set()
+            for item in matches:
+                nid = item["notice_id"]
+                if nid in seen_notices:
+                    continue
+                seen_notices.add(nid)
+                deduped.append(item)
+            matches = deduped
+
+        total = len(matches)
+        page_rows = matches[offset : offset + limit]
+        for row in page_rows:
+            row.pop("_sort_ts", None)
+            row.pop("_chunk_id", None)
+        return page_rows, total
 
     async def get_field_sources(self, notice_id: str) -> List[Dict[str, Any]]:
         """Retrieve field source provenance records for a notice."""
