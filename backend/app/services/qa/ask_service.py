@@ -305,4 +305,9 @@ async def answer_question(
         else getattr(settings, "AI_EXTRACTION_TIMEOUT_SECONDS", DEFAULT_QA_TIMEOUT_SECONDS)
     )
     raw_output = _invoke_gemini_qa(prompt, timeout_seconds=timeout)
-    return _parse_ask_response(raw_output)
+    parsed = _parse_ask_response(raw_output)
+
+    # Local import avoids circular module initialization with citation_verifier.
+    from app.services.qa.citation_verifier import verify_citations
+
+    return verify_citations(parsed, chunks)
